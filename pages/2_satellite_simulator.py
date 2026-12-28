@@ -2,9 +2,11 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import numpy as np
+import base64
+from pathlib import Path
 
 # ==========================================================
-# ORBITMATRIX AI - ADVANCED 3D SATELLITE SIMULATOR
+# ORBITMATRIX AI - SATELLITE SIMULATOR
 # ==========================================================
 
 st.set_page_config(
@@ -12,6 +14,10 @@ st.set_page_config(
     page_icon="🛰️",
     layout="wide"
 )
+
+# ==========================================================
+# PAGE DESIGN
+# ==========================================================
 
 st.markdown("""
 <style>
@@ -32,14 +38,33 @@ st.title("🛰️ ORBITMATRIX AI")
 st.subheader("Advanced Three.js Satellite Simulation")
 
 st.write(
-    "Explore the mathematics of satellite orientation, "
-    "three-dimensional transformations and orbital motion."
+    "Explore satellite orientation, three-dimensional "
+    "transformations and orbital motion."
 )
 
 st.divider()
 
 # ==========================================================
-# PYTHON ROTATION MATRICES
+# LOAD LOCAL NASA EARTH IMAGE
+# ==========================================================
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+EARTH_IMAGE = BASE_DIR / "assets" / "earth_nasa_5400.jpg"
+
+if not EARTH_IMAGE.exists():
+    st.error(
+        "Earth image not found. Please check "
+        "assets/earth_nasa_5400.jpg"
+    )
+    st.stop()
+
+earth_texture_data = base64.b64encode(
+    EARTH_IMAGE.read_bytes()
+).decode("utf-8")
+
+# ==========================================================
+# ROTATION MATRIX FUNCTIONS
 # ==========================================================
 
 def rotation_x(angle):
@@ -50,6 +75,7 @@ def rotation_x(angle):
         [0, np.sin(a), np.cos(a)]
     ])
 
+
 def rotation_y(angle):
     a = np.radians(angle)
     return np.array([
@@ -58,6 +84,7 @@ def rotation_y(angle):
         [-np.sin(a), 0, np.cos(a)]
     ])
 
+
 def rotation_z(angle):
     a = np.radians(angle)
     return np.array([
@@ -65,6 +92,7 @@ def rotation_z(angle):
         [np.sin(a), np.cos(a), 0],
         [0, 0, 1]
     ])
+
 
 # ==========================================================
 # MISSION CONTROL
@@ -98,7 +126,7 @@ with c5:
     )
 
 # ==========================================================
-# MATRIX CALCULATION
+# MATRIX CALCULATIONS
 # ==========================================================
 
 Rx = rotation_x(x_angle)
@@ -158,7 +186,7 @@ canvas {
     padding: 15px;
     border: 1px solid rgba(75,180,255,.4);
     border-radius: 10px;
-    background: rgba(4,16,35,.8);
+    background: rgba(4,16,35,.85);
     color: white;
     pointer-events: none;
 }
@@ -276,9 +304,11 @@ renderer.setPixelRatio(
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.25;
+
+renderer.toneMappingExposure = 1.0;
 
 renderer.shadowMap.enabled = true;
+
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 container.appendChild(renderer.domElement);
@@ -293,29 +323,29 @@ const controls = new OrbitControls(
 );
 
 controls.enableDamping = true;
+
 controls.dampingFactor = 0.05;
 
 controls.minDistance = 2.7;
+
 controls.maxDistance = 16;
 
 controls.target.set(0, 0, 0);
 
 // ========================================================
-// REALISTIC SPACE LIGHTING
+// SPACE LIGHTING
 // ========================================================
 
-// Natural ambient illumination
 scene.add(
     new THREE.AmbientLight(
         0xffffff,
-        1.15
+        0.35
     )
 );
 
-// Main sunlight
 const sun = new THREE.DirectionalLight(
     0xffffff,
-    2.6
+    2.0
 );
 
 sun.position.set(7, 4, 7);
@@ -324,21 +354,19 @@ sun.castShadow = true;
 
 scene.add(sun);
 
-// Blue fill illumination
 const fillLight = new THREE.DirectionalLight(
     0x9acbff,
-    1.0
+    0.35
 );
 
 fillLight.position.set(-6, 3, 5);
 
 scene.add(fillLight);
 
-// Soft environmental lighting
 const hemisphere = new THREE.HemisphereLight(
     0xc7e5ff,
     0x26344b,
-    0.8
+    0.35
 );
 
 scene.add(hemisphere);
@@ -370,9 +398,7 @@ const starGeometry = new THREE.BufferGeometry();
 
 starGeometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute(
-        starPositions, 3
-    )
+    new THREE.Float32BufferAttribute(starPositions, 3)
 );
 
 const stars = new THREE.Points(
@@ -396,7 +422,7 @@ const earthGroup = new THREE.Group();
 scene.add(earthGroup);
 
 // ========================================================
-// EARTH SPHERE
+// EARTH SPHERE WITH LOCAL NASA TEXTURE
 // ========================================================
 
 const earthGeometry = new THREE.SphereGeometry(
@@ -406,13 +432,9 @@ const earthGeometry = new THREE.SphereGeometry(
 );
 
 const earthMaterial = new THREE.MeshPhongMaterial({
-
     color: 0xffffff,
-
     shininess: 12,
-
     specular: new THREE.Color(0x223344)
-
 });
 
 const earth = new THREE.Mesh(
@@ -421,29 +443,17 @@ const earth = new THREE.Mesh(
 );
 
 earth.castShadow = true;
+
 earth.receiveShadow = true;
 
 earthGroup.add(earth);
 
-// ========================================================
-// PHOTOGRAPHIC EARTH TEXTURE
-// ========================================================
-
-// Colorful Earth map
-const earthURL =
-'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg';
-
-// Cloud map
-const cloudURL =
-'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_clouds_1024.png';
+// Local NASA image embedded from Python
+const earthURL = 'data:image/jpeg;base64,__EARTH_TEXTURE_DATA__';
 
 const loader = new THREE.TextureLoader();
 
-loader.setCrossOrigin('anonymous');
-
-// Load Earth color map
 loader.load(
-
     earthURL,
 
     function(texture) {
@@ -465,82 +475,25 @@ loader.load(
 
         earth.material.needsUpdate = true;
 
-        document.getElementById(
-            'earthStatus'
-        ).textContent = 'EARTH: PHOTOGRAPHIC TEXTURE LOADED';
+        document.getElementById('earthStatus').textContent =
+            'EARTH: NASA TEXTURE LOADED';
 
+        document.getElementById('loading').style.display =
+            'none';
     },
 
     undefined,
 
     function(error) {
 
-        console.error(error);
+        console.error('Earth texture error:', error);
 
-        document.getElementById(
-            'earthStatus'
-        ).textContent = 'EARTH: TEXTURE LOAD FAILED';
+        document.getElementById('earthStatus').textContent =
+            'EARTH: TEXTURE LOAD FAILED';
 
+        document.getElementById('loading').textContent =
+            'EARTH TEXTURE COULD NOT BE LOADED';
     }
-
-);
-
-// ========================================================
-// CLOUD LAYER
-// ========================================================
-
-const cloudGeometry = new THREE.SphereGeometry(
-    1.674,
-    192,
-    192
-);
-
-const cloudMaterial = new THREE.MeshPhongMaterial({
-
-    color: 0xffffff,
-
-    transparent: true,
-
-    opacity: 0.42,
-
-    depthWrite: false,
-
-    shininess: 5
-
-});
-
-const clouds = new THREE.Mesh(
-    cloudGeometry,
-    cloudMaterial
-);
-
-earthGroup.add(clouds);
-
-loader.load(
-
-    cloudURL,
-
-    function(texture) {
-
-        texture.colorSpace = THREE.SRGBColorSpace;
-
-        texture.anisotropy =
-            renderer.capabilities.getMaxAnisotropy();
-
-        clouds.material.map = texture;
-
-        clouds.material.needsUpdate = true;
-
-    },
-
-    undefined,
-
-    function(error) {
-
-        console.warn('Cloud texture unavailable', error);
-
-    }
-
 );
 
 // ========================================================
@@ -548,7 +501,6 @@ loader.load(
 // ========================================================
 
 const atmosphere = new THREE.Mesh(
-
     new THREE.SphereGeometry(
         1.72,
         160,
@@ -556,28 +508,18 @@ const atmosphere = new THREE.Mesh(
     ),
 
     new THREE.MeshBasicMaterial({
-
         color: 0x329dff,
-
         transparent: true,
-
         opacity: 0.09,
-
         side: THREE.BackSide,
-
         blending: THREE.AdditiveBlending,
-
         depthWrite: false
-
     })
-
 );
 
 earthGroup.add(atmosphere);
 
-// Outer atmospheric glow
 const outerGlow = new THREE.Mesh(
-
     new THREE.SphereGeometry(
         1.77,
         128,
@@ -585,21 +527,13 @@ const outerGlow = new THREE.Mesh(
     ),
 
     new THREE.MeshBasicMaterial({
-
         color: 0x176dca,
-
         transparent: true,
-
         opacity: 0.035,
-
         side: THREE.BackSide,
-
         blending: THREE.AdditiveBlending,
-
         depthWrite: false
-
     })
-
 );
 
 earthGroup.add(outerGlow);
@@ -619,38 +553,23 @@ for (let i = 0; i <= 600; i++) {
     const t = i / 600 * Math.PI * 2;
 
     orbitPoints.push(
-
         new THREE.Vector3(
-
             orbitRadius * Math.cos(t),
-
-            orbitRadius * Math.sin(t) *
-                Math.sin(inclination),
-
-            orbitRadius * Math.sin(t) *
-                Math.cos(inclination)
-
+            orbitRadius * Math.sin(t) * Math.sin(inclination),
+            orbitRadius * Math.sin(t) * Math.cos(inclination)
         )
-
     );
-
 }
 
 const orbitGeometry = new THREE.BufferGeometry()
     .setFromPoints(orbitPoints);
 
 const orbitMaterial = new THREE.LineDashedMaterial({
-
     color: 0x35baff,
-
     dashSize: 0.12,
-
     gapSize: 0.07,
-
     transparent: true,
-
     opacity: 0.8
-
 });
 
 const orbitLine = new THREE.Line(
@@ -671,33 +590,20 @@ const satellite = new THREE.Group();
 scene.add(satellite);
 
 const bodyMaterial = new THREE.MeshStandardMaterial({
-
     color: 0xb7c5d4,
-
     metalness: 0.8,
-
     roughness: 0.3
-
 });
 
 const goldMaterial = new THREE.MeshStandardMaterial({
-
     color: 0xc89b43,
-
     metalness: 0.8,
-
     roughness: 0.35
-
 });
 
 const body = new THREE.Mesh(
-
-    new THREE.BoxGeometry(
-        0.72, 0.65, 0.72
-    ),
-
+    new THREE.BoxGeometry(0.72, 0.65, 0.72),
     bodyMaterial
-
 );
 
 body.castShadow = true;
@@ -705,45 +611,30 @@ body.castShadow = true;
 satellite.add(body);
 
 // Metallic structural frame
-const frame = new THREE.Mesh(
 
-    new THREE.BoxGeometry(
-        0.75, 0.68, 0.75
-    ),
+const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.68, 0.75),
 
     new THREE.MeshStandardMaterial({
-
         color: 0xb58a3d,
-
         metalness: 0.85,
-
         roughness: 0.4,
-
         wireframe: true
-
     })
-
 );
 
 satellite.add(frame);
 
 // Front instrument panel
-const frontPanel = new THREE.Mesh(
 
-    new THREE.BoxGeometry(
-        0.42, 0.42, 0.025
-    ),
+const frontPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.42, 0.025),
 
     new THREE.MeshStandardMaterial({
-
         color: 0x345d80,
-
         metalness: 0.8,
-
         roughness: 0.3
-
     })
-
 );
 
 frontPanel.position.z = 0.38;
@@ -751,30 +642,21 @@ frontPanel.position.z = 0.38;
 satellite.add(frontPanel);
 
 // Instrument details
+
 for (let i = 0; i < 4; i++) {
 
     const instrument = new THREE.Mesh(
-
-        new THREE.BoxGeometry(
-            0.12, 0.12, 0.07
-        ),
-
+        new THREE.BoxGeometry(0.12, 0.12, 0.07),
         goldMaterial
-
     );
 
     instrument.position.set(
-
         i < 2 ? -0.24 : 0.24,
-
         i % 2 ? 0.24 : -0.24,
-
         0.42
-
     );
 
     satellite.add(instrument);
-
 }
 
 // ========================================================
@@ -787,36 +669,23 @@ function createSolarPanel(side) {
 
     wing.position.x = side * 0.43;
 
-    const frame = new THREE.Mesh(
-
-        new THREE.BoxGeometry(
-            1.55, 1.0, 0.045
-        ),
+    const panelFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 1.0, 0.045),
 
         new THREE.MeshStandardMaterial({
-
             color: 0x183d64,
-
             metalness: 0.8,
-
             roughness: 0.3
-
         })
-
     );
 
-    wing.add(frame);
+    wing.add(panelFrame);
 
     const cellMaterial = new THREE.MeshStandardMaterial({
-
         color: 0x0864b5,
-
         metalness: 0.4,
-
         roughness: 0.25,
-
         emissive: 0x061b38
-
     });
 
     for (let row = 0; row < 4; row++) {
@@ -824,50 +693,34 @@ function createSolarPanel(side) {
         for (let col = 0; col < 6; col++) {
 
             const cell = new THREE.Mesh(
-
-                new THREE.BoxGeometry(
-                    0.235, 0.215, 0.014
-                ),
-
+                new THREE.BoxGeometry(0.235, 0.215, 0.014),
                 cellMaterial
-
             );
 
             cell.position.set(
-
                 -0.635 + col * 0.254,
-
                 -0.365 + row * 0.245,
-
                 0.032
-
             );
 
             wing.add(cell);
-
         }
-
     }
 
     const borderPoints = [
-
         [-0.775, -0.5, 0.05],
         [0.775, -0.5, 0.05],
         [0.775, 0.5, 0.05],
         [-0.775, 0.5, 0.05],
         [-0.775, -0.5, 0.05]
-
     ].map(p => new THREE.Vector3(...p));
 
     const border = new THREE.Line(
-
-        new THREE.BufferGeometry()
-            .setFromPoints(borderPoints),
+        new THREE.BufferGeometry().setFromPoints(borderPoints),
 
         new THREE.LineBasicMaterial({
             color: 0x82d6ff
         })
-
     );
 
     wing.add(border);
@@ -875,13 +728,10 @@ function createSolarPanel(side) {
     satellite.add(wing);
 
     const support = new THREE.Mesh(
-
         new THREE.CylinderGeometry(
             0.035, 0.035, 0.85, 16
         ),
-
         goldMaterial
-
     );
 
     support.rotation.z = Math.PI / 2;
@@ -889,7 +739,6 @@ function createSolarPanel(side) {
     support.position.x = side * 0.82;
 
     satellite.add(support);
-
 }
 
 createSolarPanel(-1);
@@ -906,44 +755,32 @@ function addRod(start, end, radius, material) {
 
     const b = new THREE.Vector3(...end);
 
-    const direction = new THREE.Vector3()
-        .subVectors(b, a);
+    const direction = new THREE.Vector3().subVectors(b, a);
 
     const rod = new THREE.Mesh(
-
         new THREE.CylinderGeometry(
             radius,
             radius,
             direction.length(),
             12
         ),
-
         material
-
     );
 
     rod.position.copy(a).add(b).multiplyScalar(0.5);
 
     rod.quaternion.setFromUnitVectors(
-
         new THREE.Vector3(0, 1, 0),
-
         direction.normalize()
-
     );
 
     satellite.add(rod);
-
 }
 
 const antennaMaterial = new THREE.MeshStandardMaterial({
-
     color: 0xe2eaf1,
-
     metalness: 0.9,
-
     roughness: 0.2
-
 });
 
 addRod(
@@ -968,7 +805,7 @@ addRod(
 );
 
 // ========================================================
-// PARABOLIC COMMUNICATION DISH
+// COMMUNICATION DISH
 // ========================================================
 
 const dishGeometry = new THREE.BufferGeometry();
@@ -996,9 +833,7 @@ for (let i = 0; i <= radial; i++) {
         const z = -0.7 * radius * radius;
 
         vertices.push(x, y, z);
-
     }
-
 }
 
 for (let i = 0; i < radial; i++) {
@@ -1012,9 +847,7 @@ for (let i = 0; i < radial; i++) {
         indices.push(a, b, a + 1);
 
         indices.push(b, b + 1, a + 1);
-
     }
-
 }
 
 dishGeometry.setAttribute(
@@ -1027,21 +860,14 @@ dishGeometry.setIndex(indices);
 dishGeometry.computeVertexNormals();
 
 const dish = new THREE.Mesh(
-
     dishGeometry,
 
     new THREE.MeshStandardMaterial({
-
         color: 0xe0e9f1,
-
         metalness: 0.8,
-
         roughness: 0.25,
-
         side: THREE.DoubleSide
-
     })
-
 );
 
 dish.position.set(0.15, -0.36, 0.45);
@@ -1053,15 +879,11 @@ satellite.add(dish);
 // ========================================================
 
 const navLight = new THREE.Mesh(
-
-    new THREE.SphereGeometry(
-        0.045, 16, 16
-    ),
+    new THREE.SphereGeometry(0.045, 16, 16),
 
     new THREE.MeshBasicMaterial({
         color: 0xff3030
     })
-
 );
 
 navLight.position.set(0.35, 0.32, 0.37);
@@ -1085,6 +907,7 @@ const rz = new THREE.Matrix4().makeRotationZ(
 );
 
 // R = Rz × Ry × Rx
+
 const rotationMatrix = new THREE.Matrix4()
     .multiplyMatrices(rz, ry)
     .multiply(rx);
@@ -1108,7 +931,6 @@ const orbitStatus =
 function updateOrbit() {
 
     satellite.position.set(
-
         orbitRadius * Math.cos(orbitAngle),
 
         orbitRadius * Math.sin(orbitAngle) *
@@ -1116,14 +938,12 @@ function updateOrbit() {
 
         orbitRadius * Math.sin(orbitAngle) *
             Math.cos(inclination)
-
     );
 
     orbitStatus.textContent =
         'ORBIT POSITION: ' +
         THREE.MathUtils.radToDeg(orbitAngle).toFixed(1) +
         '°';
-
 }
 
 updateOrbit();
@@ -1147,19 +967,14 @@ function animate() {
         orbitAngle += delta * 0.18;
 
         updateOrbit();
-
     }
 
     // Earth rotation
     earth.rotation.y += delta * 0.025;
 
-    // Independent cloud rotation
-    clouds.rotation.y += delta * 0.032;
-
     controls.update();
 
     renderer.render(scene, camera);
-
 }
 
 animate();
@@ -1179,16 +994,22 @@ const resizeObserver = new ResizeObserver(() => {
     camera.updateProjectionMatrix();
 
     renderer.setSize(width, height);
-
 });
 
 resizeObserver.observe(container);
 
-// ========================================================
-// FINISH LOADING
-// ========================================================
+// Fallback in case texture loading takes too long
 
-document.getElementById('loading').style.display = 'none';
+setTimeout(() => {
+
+    const loading = document.getElementById('loading');
+
+    if (loading.style.display !== 'none') {
+
+        loading.style.display = 'none';
+    }
+
+}, 15000);
 
 </script>
 
@@ -1199,6 +1020,11 @@ document.getElementById('loading').style.display = 'none';
 # ==========================================================
 # INSERT STREAMLIT VALUES
 # ==========================================================
+
+html = html.replace(
+    "__EARTH_TEXTURE_DATA__",
+    earth_texture_data
+)
 
 html = html.replace("__X__", str(x_angle))
 html = html.replace("__Y__", str(y_angle))
@@ -1285,48 +1111,43 @@ st.header("🧮 Mathematics Behind Satellite Orientation")
 
 with st.expander("Explore the rotation matrices"):
 
-    st.markdown(r"""
-    ### 1. X-axis rotation
+    st.markdown("### 1. X-axis rotation")
 
-    \[
-    R_x =
-    \begin{bmatrix}
-    1&0&0\\
-    0&\cos\theta&-\sin\theta\\
-    0&\sin\theta&\cos\theta
-    \end{bmatrix}
-    \]
+    st.latex(
+        r"R_x = \begin{bmatrix}"
+        r"1&0&0\\"
+        r"0&\cos\theta&-\sin\theta\\"
+        r"0&\sin\theta&\cos\theta"
+        r"\end{bmatrix}"
+    )
 
-    ### 2. Y-axis rotation
+    st.markdown("### 2. Y-axis rotation")
 
-    \[
-    R_y =
-    \begin{bmatrix}
-    \cos\theta&0&\sin\theta\\
-    0&1&0\\
-    -\sin\theta&0&\cos\theta
-    \end{bmatrix}
-    \]
+    st.latex(
+        r"R_y = \begin{bmatrix}"
+        r"\cos\theta&0&\sin\theta\\"
+        r"0&1&0\\"
+        r"-\sin\theta&0&\cos\theta"
+        r"\end{bmatrix}"
+    )
 
-    ### 3. Z-axis rotation
+    st.markdown("### 3. Z-axis rotation")
 
-    \[
-    R_z =
-    \begin{bmatrix}
-    \cos\theta&-\sin\theta&0\\
-    \sin\theta&\cos\theta&0\\
-    0&0&1
-    \end{bmatrix}
-    \]
+    st.latex(
+        r"R_z = \begin{bmatrix}"
+        r"\cos\theta&-\sin\theta&0\\"
+        r"\sin\theta&\cos\theta&0\\"
+        r"0&0&1"
+        r"\end{bmatrix}"
+    )
 
-    ### 4. Combined rotation
+    st.markdown("### 4. Combined rotation")
 
-    \[
-    R=R_zR_yR_x
-    \]
+    st.latex(r"R = R_z R_y R_x")
 
-    ### 5. Important properties
+    st.markdown("### 5. Important properties")
 
+    st.markdown("""
     - Determinant = 1
     - Transpose = Inverse
     - Vector lengths are preserved.
@@ -1334,7 +1155,7 @@ with st.expander("Explore the rotation matrices"):
     """)
 
 st.success(
-    "OrbitMatrix AI simulation initialized successfully!"
+    "OrbitMatrix AI satellite simulation initialized successfully!"
 )
 
 st.caption(
